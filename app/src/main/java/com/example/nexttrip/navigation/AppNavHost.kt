@@ -1,0 +1,106 @@
+package com.example.nexttrip.navigation
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.example.nexttrip.ui.busdetails.BusDetailsScreen
+import com.example.nexttrip.ui.confirmation.ConfirmationScreen
+import com.example.nexttrip.ui.home.HomeScreen
+import com.example.nexttrip.ui.login.LoginScreen
+import com.example.nexttrip.ui.mybookings.MyBookingsScreen
+import com.example.nexttrip.ui.passenger.PassengerScreen
+import com.example.nexttrip.ui.payment.PaymentScreen
+import com.example.nexttrip.ui.profile.ProfileScreen
+import com.example.nexttrip.ui.results.ResultsScreen
+
+private class Tab(val route: Any, val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab(Home, "Home", Icons.Filled.Home),
+    Tab(MyBookings, "Bookings", Icons.Filled.ConfirmationNumber),
+    Tab(Profile, "Profile", Icons.Filled.Person),
+)
+
+@Composable
+fun AppNavHost() {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val destination = backStackEntry?.destination
+    val onTab = tabs.any { destination?.hasRoute(it.route::class) == true }
+
+    Scaffold(
+        bottomBar = {
+            if (onTab) {
+                NavigationBar {
+                    tabs.forEach { tab ->
+                        NavigationBarItem(
+                            selected = destination?.hasRoute(tab.route::class) == true,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo<Home> { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tab.label) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(navController, startDestination = Login, modifier = Modifier.padding(padding)) {
+            composable<Login> {
+                LoginScreen(onLogin = {
+                    navController.navigate(Home) { popUpTo<Login> { inclusive = true } }
+                })
+            }
+            composable<Home> {
+                HomeScreen(onSearch = { navController.navigate(Results("Pune", "Mumbai", "2026-12-11")) })
+            }
+            composable<Results> { entry ->
+                val route = entry.toRoute<Results>()
+                ResultsScreen(route.from, route.to, route.date, onSelectBus = {
+                    navController.navigate(BusDetails("trip-1"))
+                })
+            }
+            composable<BusDetails> { entry ->
+                BusDetailsScreen(entry.toRoute<BusDetails>().tripId, onContinue = { navController.navigate(Passenger) })
+            }
+            composable<Passenger> {
+                PassengerScreen(onContinue = { navController.navigate(Payment) })
+            }
+            composable<Payment> {
+                PaymentScreen(onPay = {
+                    // Drop the booking flow so Back cannot return to a paid screen.
+                    navController.navigate(Confirmation) { popUpTo<Home>() }
+                })
+            }
+            composable<Confirmation> {
+                ConfirmationScreen(onDone = {
+                    navController.navigate(MyBookings) { popUpTo<Home>() }
+                })
+            }
+            composable<MyBookings> { MyBookingsScreen() }
+            composable<Profile> { ProfileScreen() }
+        }
+    }
+}
