@@ -23,7 +23,8 @@ import androidx.navigation.toRoute
 import com.example.nexttrip.ui.busdetails.BusDetailsScreen
 import com.example.nexttrip.ui.confirmation.ConfirmationScreen
 import com.example.nexttrip.ui.home.HomeScreen
-import com.example.nexttrip.ui.login.LoginScreen
+import com.example.nexttrip.ui.auth.LoginScreen
+import com.example.nexttrip.ui.auth.SignupScreen
 import com.example.nexttrip.ui.mybookings.MyBookingsScreen
 import com.example.nexttrip.ui.passenger.PassengerScreen
 import com.example.nexttrip.ui.payment.PaymentScreen
@@ -39,7 +40,7 @@ private val tabs = listOf(
 )
 
 @Composable
-fun AppNavHost() {
+fun AppNavHost(startLoggedIn: Boolean) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
@@ -67,11 +68,18 @@ fun AppNavHost() {
             }
         },
     ) { padding ->
-        NavHost(navController, startDestination = Login, modifier = Modifier.padding(padding)) {
+        NavHost(navController, startDestination = if (startLoggedIn) Home else Login, modifier = Modifier.padding(padding)) {
             composable<Login> {
-                LoginScreen(onLogin = {
-                    navController.navigate(Home) { popUpTo<Login> { inclusive = true } }
-                })
+                LoginScreen(
+                    onSuccess = { navController.navigate(Home) { popUpTo<Login> { inclusive = true } } },
+                    onSignup = { navController.navigate(Signup) },
+                )
+            }
+            composable<Signup> {
+                SignupScreen(
+                    onSuccess = { navController.navigate(Home) { popUpTo<Login> { inclusive = true } } },
+                    onLogin = { navController.popBackStack() },
+                )
             }
             composable<Home> {
                 HomeScreen(onSearch = { navController.navigate(Results("Pune", "Mumbai", "2026-12-11")) })
@@ -100,7 +108,11 @@ fun AppNavHost() {
                 })
             }
             composable<MyBookings> { MyBookingsScreen() }
-            composable<Profile> { ProfileScreen() }
+            composable<Profile> {
+                ProfileScreen(onLogout = {
+                    navController.navigate(Login) { popUpTo(navController.graph.id) { inclusive = true } }
+                })
+            }
         }
     }
 }

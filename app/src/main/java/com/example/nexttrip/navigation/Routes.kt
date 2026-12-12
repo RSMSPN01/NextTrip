@@ -3,6 +3,7 @@ package com.example.nexttrip.navigation
 import kotlinx.serialization.Serializable
 
 @Serializable data object Login
+@Serializable data object Signup
 @Serializable data object Home
 @Serializable data class Results(val from: String, val to: String, val date: String)
 @Serializable data class BusDetails(val tripId: String)
