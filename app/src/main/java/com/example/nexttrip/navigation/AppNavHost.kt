@@ -17,10 +17,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.runtime.remember
+import com.example.nexttrip.ui.booking.BookingViewModel
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.example.nexttrip.ui.busdetails.BusDetailsScreen
+import com.example.nexttrip.ui.booking.BusDetailsScreen
 import com.example.nexttrip.ui.confirmation.ConfirmationScreen
 import com.example.nexttrip.ui.home.HomeScreen
 import com.example.nexttrip.ui.auth.LoginScreen
@@ -82,30 +88,38 @@ fun AppNavHost(startLoggedIn: Boolean) {
                 )
             }
             composable<Home> {
-                HomeScreen(onSearch = { navController.navigate(Results("Pune", "Mumbai", "2026-12-11")) })
+                HomeScreen(onSearch = { from, to, date -> navController.navigate(Results(from, to, date)) })
             }
-            composable<Results> { entry ->
-                val route = entry.toRoute<Results>()
-                ResultsScreen(route.from, route.to, route.date, onSelectBus = {
-                    navController.navigate(BusDetails("trip-1"))
-                })
+            composable<Results> {
+                ResultsScreen(onSelectBus = { navController.navigate(BusDetails(it)) })
             }
-            composable<BusDetails> { entry ->
-                BusDetailsScreen(entry.toRoute<BusDetails>().tripId, onContinue = { navController.navigate(Passenger) })
-            }
-            composable<Passenger> {
-                PassengerScreen(onContinue = { navController.navigate(Payment) })
-            }
-            composable<Payment> {
-                PaymentScreen(onPay = {
-                    // Drop the booking flow so Back cannot return to a paid screen.
-                    navController.navigate(Confirmation) { popUpTo<Home>() }
-                })
-            }
-            composable<Confirmation> {
-                ConfirmationScreen(onDone = {
-                    navController.navigate(MyBookings) { popUpTo<Home>() }
-                })
+            // One BookingViewModel is shared by every screen in this graph and dies with it.
+            navigation<BookingGraph>(startDestination = BusDetails("")) {
+                composable<BusDetails> { entry ->
+                    BusDetailsScreen(
+                        tripId = entry.toRoute<BusDetails>().tripId,
+                        viewModel = bookingViewModel(navController, entry),
+                        onContinue = { navController.navigate(Passenger) },
+                    )
+                }
+                composable<Passenger> { entry ->
+                    PassengerScreen(
+                        viewModel = bookingViewModel(navController, entry),
+                        onContinue = { navController.navigate(Payment) },
+                        onMissingSeats = { navController.popBackStack<BusDetails>(inclusive = false) },
+                    )
+                }
+                composable<Payment> { entry ->
+                    PaymentScreen(
+                        viewModel = bookingViewModel(navController, entry),
+                        onMissingSeats = { navController.popBackStack<BusDetails>(inclusive = false) },
+                    )
+                }
+                composable<Confirmation> {
+                    ConfirmationScreen(onDone = {
+                        navController.navigate(MyBookings) { popUpTo<Home>() }
+                    })
+                }
             }
             composable<MyBookings> { MyBookingsScreen() }
             composable<Profile> {
@@ -115,4 +129,10 @@ fun AppNavHost(startLoggedIn: Boolean) {
             }
         }
     }
+}
+
+@Composable
+private fun bookingViewModel(navController: NavController, entry: NavBackStackEntry): BookingViewModel {
+    val graphEntry = remember(entry) { navController.getBackStackEntry<BookingGraph>() }
+    return hiltViewModel(graphEntry)
 }

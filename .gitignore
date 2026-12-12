@@ -13,3 +13,5 @@
 .externalNativeBuild
 .cxx
 local.properties
+seed/serviceAccountKey.json
+seed/node_modules
