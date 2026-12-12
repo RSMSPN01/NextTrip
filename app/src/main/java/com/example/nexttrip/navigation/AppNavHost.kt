@@ -112,14 +112,15 @@ fun AppNavHost(startLoggedIn: Boolean) {
                 composable<Payment> { entry ->
                     PaymentScreen(
                         viewModel = bookingViewModel(navController, entry),
+                        // Clears Results and the whole booking graph, so Back from Confirmation lands on Home.
+                        onConfirmed = { navController.navigate(Confirmation(it)) { popUpTo<Home>() } },
+                        onSeatsUnavailable = { navController.popBackStack<BusDetails>(inclusive = false) },
                         onMissingSeats = { navController.popBackStack<BusDetails>(inclusive = false) },
                     )
                 }
-                composable<Confirmation> {
-                    ConfirmationScreen(onDone = {
-                        navController.navigate(MyBookings) { popUpTo<Home>() }
-                    })
-                }
+            }
+            composable<Confirmation> {
+                ConfirmationScreen(onDone = { navController.popBackStack<Home>(inclusive = false) })
             }
             composable<MyBookings> { MyBookingsScreen() }
             composable<Profile> {

@@ -10,6 +10,6 @@ import kotlinx.serialization.Serializable
 @Serializable data class BusDetails(val tripId: String)
 @Serializable data object Passenger
 @Serializable data object Payment
-@Serializable data object Confirmation
+@Serializable data class Confirmation(val bookingId: String)
 @Serializable data object MyBookings
 @Serializable data object Profile

@@ -86,9 +86,13 @@ class BookingViewModel @Inject constructor(private val repo: TripRepository) : V
     private fun dropTakenSeats(trip: Trip) {
         val taken = _selectedSeats.value.filter { it in trip.bookedSeats }
         if (taken.isEmpty()) return
-        _selectedSeats.update { it - taken.toSet() }
-        _inputs.update { it - taken.toSet() }
+        removeSeats(taken)
         _messages.trySend("Seat ${taken.joinToString()} was just booked by someone else")
+    }
+
+    fun removeSeats(seats: List<Int>) {
+        _selectedSeats.update { it - seats.toSet() }
+        _inputs.update { it - seats.toSet() }
     }
 
     fun toggleSeat(seat: Int) {
