@@ -48,12 +48,15 @@ class PaymentViewModel @Inject constructor(private val repo: BookingRepository) 
 
     private var job: Job? = null
     private var paymentId: String? = null
+    // One booking ID per payment attempt, so retries cannot create a second booking.
+    private var bookingId: String? = null
 
     fun setSimulateFailure(value: Boolean) = _state.update { it.copy(simulateFailure = value) }
 
     fun pay(draft: BookingDraft) {
         if (_state.value.busy) return // blocks double taps
         paymentId = null
+        bookingId = UUID.randomUUID().toString()
         job = viewModelScope.launch {
             _state.update { it.copy(processing = true, bookingFailed = false) }
             delay(PAYMENT_DELAY_MS)
@@ -65,15 +68,16 @@ class PaymentViewModel @Inject constructor(private val repo: BookingRepository) 
             val id = "MOCK-" + UUID.randomUUID().toString().take(8).uppercase()
             paymentId = id
             _state.update { it.copy(processing = false) }
-            book(draft, id)
+            book(draft, id, bookingId!!)
         }
     }
 
     /** After a failed booking write: retry without a new payment. */
     fun retryBooking(draft: BookingDraft) {
         val id = paymentId ?: return pay(draft)
+        val booking = bookingId ?: return pay(draft)
         if (_state.value.busy) return
-        job = viewModelScope.launch { book(draft, id) }
+        job = viewModelScope.launch { book(draft, id, booking) }
     }
 
     fun cancelPayment() {
@@ -83,16 +87,17 @@ class PaymentViewModel @Inject constructor(private val repo: BookingRepository) 
         _events.trySend(PaymentEvent.Message("Payment cancelled"))
     }
 
-    private suspend fun book(draft: BookingDraft, id: String) {
+    private suspend fun book(draft: BookingDraft, paymentId: String, bookingId: String) {
         _state.update { it.copy(booking = true, bookingFailed = false) }
-        repo.createBooking(draft, id).fold(
+        repo.createBooking(draft, paymentId, bookingId).fold(
             onSuccess = {
                 _state.update { it.copy(booking = false) }
                 _events.send(PaymentEvent.Confirmed(it))
             },
             onFailure = { e ->
                 if (e is SeatsUnavailableException) {
-                    paymentId = null
+                    this.paymentId = null
+                    this.bookingId = null
                     _state.update { it.copy(booking = false) }
                     _events.send(PaymentEvent.SeatsTaken(e.seats))
                 } else {

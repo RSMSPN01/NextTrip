@@ -35,6 +35,7 @@ import com.example.nexttrip.ui.mybookings.MyBookingsScreen
 import com.example.nexttrip.ui.passenger.PassengerScreen
 import com.example.nexttrip.ui.payment.PaymentScreen
 import com.example.nexttrip.ui.profile.ProfileScreen
+import com.example.nexttrip.ui.ticket.TicketScreen
 import com.example.nexttrip.ui.results.ResultsScreen
 
 private class Tab(val route: Any, val label: String, val icon: ImageVector)
@@ -122,7 +123,8 @@ fun AppNavHost(startLoggedIn: Boolean) {
             composable<Confirmation> {
                 ConfirmationScreen(onDone = { navController.popBackStack<Home>(inclusive = false) })
             }
-            composable<MyBookings> { MyBookingsScreen() }
+            composable<MyBookings> { MyBookingsScreen(onOpenTicket = { navController.navigate(Ticket(it)) }) }
+            composable<Ticket> { TicketScreen() }
             composable<Profile> {
                 ProfileScreen(onLogout = {
                     navController.navigate(Login) { popUpTo(navController.graph.id) { inclusive = true } }

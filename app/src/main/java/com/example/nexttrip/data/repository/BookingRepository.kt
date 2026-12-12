@@ -15,7 +15,12 @@ data class BookingDraft(
 class SeatsUnavailableException(val seats: List<Int>) : Exception("Seats already booked: $seats")
 
 interface BookingRepository {
-    /** Atomically reserves the seats on the trip and writes the booking. */
-    suspend fun createBooking(draft: BookingDraft, paymentId: String): Result<Booking>
+    /**
+     * Atomically reserves the seats on the trip and writes the booking. Idempotent per [bookingId]:
+     * if that booking already exists it is returned as success without touching the trip.
+     */
+    suspend fun createBooking(draft: BookingDraft, paymentId: String, bookingId: String): Result<Booking>
     suspend fun getBooking(bookingId: String): Result<Booking>
+    /** Current user's bookings, newest first. */
+    suspend fun getMyBookings(): Result<List<Booking>>
 }

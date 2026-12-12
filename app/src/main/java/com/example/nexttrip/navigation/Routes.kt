@@ -12,4 +12,5 @@ import kotlinx.serialization.Serializable
 @Serializable data object Payment
 @Serializable data class Confirmation(val bookingId: String)
 @Serializable data object MyBookings
+@Serializable data class Ticket(val bookingId: String)
 @Serializable data object Profile

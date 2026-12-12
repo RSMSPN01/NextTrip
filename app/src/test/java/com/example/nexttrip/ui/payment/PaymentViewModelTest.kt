@@ -23,11 +23,14 @@ import org.junit.Test
 
 private class FakeBookingRepository(var result: Result<Booking>) : BookingRepository {
     var calls = 0
-    override suspend fun createBooking(draft: BookingDraft, paymentId: String): Result<Booking> {
+    val bookingIds = mutableListOf<String>()
+    override suspend fun createBooking(draft: BookingDraft, paymentId: String, bookingId: String): Result<Booking> {
         calls++
+        bookingIds += bookingId
         return result
     }
     override suspend fun getBooking(bookingId: String) = result
+    override suspend fun getMyBookings(): Result<List<Booking>> = result.map { listOf(it) }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -101,5 +104,6 @@ class PaymentViewModelTest {
             assertEquals(PaymentEvent.Confirmed(Booking(id = "B2")), awaitItem())
         }
         assertEquals(2, repo.calls)
+        assertEquals(1, repo.bookingIds.toSet().size) // same booking ID on retry
     }
 }
