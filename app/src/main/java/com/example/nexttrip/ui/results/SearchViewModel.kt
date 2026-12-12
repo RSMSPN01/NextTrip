@@ -3,10 +3,8 @@ package com.example.nexttrip.ui.results
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import com.example.nexttrip.data.model.Trip
 import com.example.nexttrip.data.repository.TripRepository
-import com.example.nexttrip.navigation.Results
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,10 +39,10 @@ class SearchViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repo: TripRepository,
 ) : ViewModel() {
-    private val route = savedStateHandle.toRoute<Results>()
-    val from = route.from
-    val to = route.to
-    val date = route.date
+    // Type-safe nav stores route args in the handle under their property names.
+    val from: String = checkNotNull(savedStateHandle["from"])
+    val to: String = checkNotNull(savedStateHandle["to"])
+    val date: String = checkNotNull(savedStateHandle["date"])
 
     private val load = MutableStateFlow<Load>(Load.Loading)
     private val filter = MutableStateFlow(BusTypeFilter.All)

@@ -1,72 +1,51 @@
 package com.example.nexttrip.ui.profile
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.nexttrip.data.repository.ThemeMode
+import com.example.nexttrip.ui.StateView
+import com.example.nexttrip.ui.components.NtMessageCard
+import com.example.nexttrip.ui.theme.NextTripTheme
+import com.example.nexttrip.ui.screens.ProfileScreen as ProfileContent
 
 @Composable
 fun ProfileScreen(onLogout: () -> Unit, viewModel: ProfileViewModel = hiltViewModel()) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
+    var message by remember { mutableStateOf<String?>(null) }
     val error = viewModel.validationError(s)
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("Profile", style = MaterialTheme.typography.headlineMedium)
-        when {
-            s.loading -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-            s.loadFailed -> {
-                Text("Could not load your profile.")
-                Button(onClick = viewModel::load) { Text("Retry") }
-            }
-            else -> {
-                OutlinedTextField(s.name, viewModel::setName, label = { Text("Name") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(s.email, {}, label = { Text("Email") }, singleLine = true, readOnly = true,
-                    enabled = false, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(s.phone, viewModel::setPhone, label = { Text("Phone") }, singleLine = true,
-                    isError = s.phone.isNotEmpty() && error != null && s.name.isNotBlank(),
-                    supportingText = { if (s.phone.isNotEmpty() && s.name.isNotBlank()) error?.let { Text(it) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    modifier = Modifier.fillMaxWidth())
-                Button(onClick = viewModel::save, enabled = !s.saving && error == null, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (s.saving) "Saving…" else "Save")
-                }
-                s.message?.let { Text(it) }
-            }
-        }
+    LaunchedEffect(s.message) { s.message?.let { message = it } }
 
-        Text("Theme", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ThemeMode.entries.forEach {
-                FilterChip(selected = theme == it, onClick = { viewModel.setThemeMode(it) }, label = { Text(it.name) })
-            }
+    Box(Modifier.fillMaxSize().background(NextTripTheme.colors.bg)) {
+        if (s.loading) {
+            StateView()
+        } else {
+            ProfileContent(
+                name = s.name,
+                phone = s.phone,
+                email = s.email,
+                themeMode = theme,
+                saving = s.saving,
+                onName = viewModel::setName,
+                onPhone = viewModel::setPhone,
+                onThemeMode = viewModel::setThemeMode,
+                onSave = { if (error != null) message = error else viewModel.save() },
+                onLogout = { viewModel.signOut(onLogout) },
+            )
         }
-
-        OutlinedButton(onClick = { viewModel.signOut(onLogout) }, modifier = Modifier.fillMaxWidth()) { Text("Log out") }
     }
+
+    message?.let { NtMessageCard("Heads up", it, { message = null }) }
+    // Fields stay empty after a failed load and Save is blocked by validation, so dismissing is safe.
+    if (s.loadFailed) NtMessageCard("Heads up", "Could not load your profile.", viewModel::load, "Retry")
 }

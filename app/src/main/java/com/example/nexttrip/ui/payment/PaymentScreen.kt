@@ -1,29 +1,28 @@
 package com.example.nexttrip.ui.payment
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import com.example.nexttrip.ui.components.NtMessageCard
+import com.example.nexttrip.ui.model.PaymentRow
+import com.example.nexttrip.ui.model.dateLabel
+import com.example.nexttrip.ui.model.toUi
+import com.example.nexttrip.ui.theme.NextTripTheme
+import com.example.nexttrip.ui.screens.PaymentScreen as PaymentContent
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,10 +32,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.nexttrip.data.repository.BookingDraft
 import com.example.nexttrip.ui.booking.BookingViewModel
 import com.example.nexttrip.ui.booking.TripState
+import com.example.nexttrip.util.arrivalLabel
 
 @Composable
 fun PaymentScreen(
     viewModel: BookingViewModel,
+    onBack: () -> Unit,
     onConfirmed: (bookingId: String) -> Unit,
     onSeatsUnavailable: () -> Unit,
     onMissingSeats: () -> Unit,
@@ -47,15 +48,23 @@ fun PaymentScreen(
     val contact by viewModel.contact.collectAsStateWithLifecycle()
     val total by viewModel.total.collectAsStateWithLifecycle()
     val pay by paymentViewModel.state.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
-    var takenSeats by remember { mutableStateOf<List<Int>?>(null) }
+    // Title and text of the card to show, or null.
+    var message by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // Stored as text so the dialog survives rotation.
+    var takenText by rememberSaveable { mutableStateOf<String?>(null) }
+    val takenSeats = takenText?.split(",")?.map(String::toInt)
+    // Leaving mid-booking would cancel the write and lose its result, inviting a double booking.
+    BackHandler(enabled = pay.busy) {}
+    LaunchedEffect(pay.bookingFailed) {
+        if (pay.bookingFailed) message = "Heads up" to "Could not complete your booking. Tap Pay to retry, you won't be charged again."
+    }
 
     LaunchedEffect(Unit) {
         paymentViewModel.events.collect { e ->
             when (e) {
-                is PaymentEvent.Message -> snackbar.showSnackbar(e.text)
+                is PaymentEvent.Message -> message = (if (e.text.startsWith("Payment failed")) "Payment failed" else "Heads up") to e.text
                 is PaymentEvent.Confirmed -> onConfirmed(e.booking.id)
-                is PaymentEvent.SeatsTaken -> takenSeats = e.seats
+                is PaymentEvent.SeatsTaken -> takenText = e.seats.joinToString(",")
             }
         }
     }
@@ -68,72 +77,53 @@ fun PaymentScreen(
     }
     val draft = trip?.let { BookingDraft(it, seats, viewModel.passengers(), contact, total) }
 
-    Scaffold(contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text("Booking summary", style = MaterialTheme.typography.titleLarge)
-            if (trip != null) {
-                Text("${trip.from} to ${trip.to}")
-                Text("Date: ${trip.date}")
-                Text("${trip.departureTime} to ${trip.arrivalTime}")
-            }
-            Text("Seats: ${seats.joinToString()}")
-            Text("Passengers", style = MaterialTheme.typography.titleMedium)
-            viewModel.passengers().forEach { Text("Seat ${it.seatNumber}: ${it.name}, ${it.age}, ${it.gender.name}") }
-            Text("Contact: $contact")
-            Text("Total: ₹$total", style = MaterialTheme.typography.titleLarge)
-
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Demo: simulate payment failure", Modifier.weight(1f))
-                Switch(pay.simulateFailure, paymentViewModel::setSimulateFailure, enabled = !pay.busy)
-            }
-            if (pay.bookingFailed) {
-                Text("Could not complete your booking. You won't be charged again.", color = MaterialTheme.colorScheme.error)
-            }
-            Button(
-                onClick = {
-                    draft ?: return@Button
+    Box(Modifier.fillMaxSize()) {
+        if (trip != null) {
+            PaymentContent(
+                trip = trip.toUi(),
+                rows = listOf(
+                    PaymentRow("Date", dateLabel(trip.date)),
+                    PaymentRow("Time", "${trip.departureTime} → ${arrivalLabel(trip.departureTime, trip.arrivalTime)}"),
+                    PaymentRow("Seats", seats.joinToString(", ")),
+                    PaymentRow("Passengers", viewModel.passengers().joinToString { it.name }),
+                ),
+                seatCount = seats.size,
+                total = total,
+                simulateFailure = pay.simulateFailure,
+                paying = pay.busy,
+                onSimulateFailure = paymentViewModel::setSimulateFailure,
+                onPay = {
+                    draft ?: return@PaymentContent
                     if (pay.bookingFailed) paymentViewModel.retryBooking(draft) else paymentViewModel.pay(draft)
                 },
-                enabled = !pay.busy && draft != null,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    when {
-                        pay.booking -> "Booking…"
-                        pay.bookingFailed -> "Retry"
-                        else -> "Pay ₹$total"
-                    },
-                )
-            }
+                onBack = { if (!pay.busy) onBack() },
+            )
+        } else {
+            Box(Modifier.fillMaxSize().background(NextTripTheme.colors.bg))
         }
     }
 
     if (pay.processing) {
+        val c = NextTripTheme.colors
         AlertDialog(
             onDismissRequest = {},
             title = { Text("Processing payment") },
             text = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                CircularProgressIndicator(); Text("Please wait…")
+                CircularProgressIndicator(color = c.accentText); Text("Please wait…")
             } },
-            confirmButton = { TextButton(onClick = paymentViewModel::cancelPayment) { Text("Cancel") } },
+            confirmButton = {
+                TextButton(onClick = paymentViewModel::cancelPayment, colors = ButtonDefaults.textButtonColors(contentColor = c.text)) { Text("Cancel") }
+            },
         )
     }
 
+    message?.let { (title, text) -> NtMessageCard(title, text, { message = null }) }
+
     takenSeats?.let { taken ->
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text("Seats unavailable") },
-            text = { Text("Some seats were just booked by someone else") },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.removeSeats(taken)
-                    takenSeats = null
-                    onSeatsUnavailable()
-                }) { Text("OK") }
-            },
-        )
+        NtMessageCard("Seat unavailable", "Some seats were just booked by someone else", {
+            viewModel.removeSeats(taken)
+            takenText = null
+            onSeatsUnavailable()
+        })
     }
 }

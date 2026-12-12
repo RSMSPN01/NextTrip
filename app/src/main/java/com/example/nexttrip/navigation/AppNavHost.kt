@@ -1,98 +1,80 @@
 package com.example.nexttrip.navigation
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ConfirmationNumber
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.navigation
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavController
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.compose.runtime.remember
-import com.example.nexttrip.ui.booking.BookingViewModel
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.example.nexttrip.ui.auth.AuthScreen
+import com.example.nexttrip.ui.booking.BookingViewModel
 import com.example.nexttrip.ui.booking.BusDetailsScreen
-import com.example.nexttrip.ui.confirmation.ConfirmationScreen
+import com.example.nexttrip.ui.components.NavTab
+import com.example.nexttrip.ui.components.NextTripBottomBar
 import com.example.nexttrip.ui.home.HomeScreen
-import com.example.nexttrip.ui.auth.LoginScreen
-import com.example.nexttrip.ui.auth.SignupScreen
 import com.example.nexttrip.ui.mybookings.MyBookingsScreen
 import com.example.nexttrip.ui.passenger.PassengerScreen
 import com.example.nexttrip.ui.payment.PaymentScreen
 import com.example.nexttrip.ui.profile.ProfileScreen
-import com.example.nexttrip.ui.ticket.TicketScreen
 import com.example.nexttrip.ui.results.ResultsScreen
+import com.example.nexttrip.ui.ticket.TicketScreen
 
-private class Tab(val route: Any, val label: String, val icon: ImageVector)
-
-private val tabs = listOf(
-    Tab(Home, "Home", Icons.Filled.Home),
-    Tab(MyBookings, "Bookings", Icons.Filled.ConfirmationNumber),
-    Tab(Profile, "Profile", Icons.Filled.Person),
-)
+private fun NavTab.route(): Any = when (this) {
+    NavTab.Home -> Home
+    NavTab.Bookings -> MyBookings
+    NavTab.Profile -> Profile
+}
 
 @Composable
 fun AppNavHost(startLoggedIn: Boolean) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
-    val onTab = tabs.any { destination?.hasRoute(it.route::class) == true }
+    val selectedTab = NavTab.entries.firstOrNull { destination?.hasRoute(it.route()::class) == true }
 
-    Scaffold(
-        bottomBar = {
-            if (onTab) {
-                NavigationBar {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = destination?.hasRoute(tab.route::class) == true,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo<Home> { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label) },
-                        )
-                    }
-                }
-            }
-        },
-    ) { padding ->
-        NavHost(navController, startDestination = if (startLoggedIn) Home else Login, modifier = Modifier.padding(padding)) {
+    fun goToTab(tab: NavTab) = navController.navigate(tab.route()) {
+        popUpTo<Home> { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+
+    // The floating bar overlays the content on the three tab screens only.
+    Box(Modifier.fillMaxSize()) {
+        NavHost(navController, startDestination = if (startLoggedIn) Home else Login) {
             composable<Login> {
-                LoginScreen(
+                AuthScreen(
+                    isSignUp = false,
                     onSuccess = { navController.navigate(Home) { popUpTo<Login> { inclusive = true } } },
-                    onSignup = { navController.navigate(Signup) },
+                    onSwitchMode = { navController.navigate(Signup) },
                 )
             }
             composable<Signup> {
-                SignupScreen(
+                AuthScreen(
+                    isSignUp = true,
                     onSuccess = { navController.navigate(Home) { popUpTo<Login> { inclusive = true } } },
-                    onLogin = { navController.popBackStack() },
+                    onSwitchMode = { navController.popBackStack() },
                 )
             }
             composable<Home> {
-                HomeScreen(onSearch = { from, to, date -> navController.navigate(Results(from, to, date)) })
+                HomeScreen(
+                    onSearch = { from, to, date -> navController.navigate(Results(from, to, date)) },
+                    onOpenTicket = { navController.navigate(Ticket(it)) },
+                    onProfile = { goToTab(NavTab.Profile) },
+                )
             }
             composable<Results> {
-                ResultsScreen(onSelectBus = { navController.navigate(BusDetails(it)) })
+                ResultsScreen(onSelectBus = { navController.navigate(BusDetails(it)) }, onBack = { navController.popBackStack() })
             }
             // One BookingViewModel is shared by every screen in this graph and dies with it.
             navigation<BookingGraph>(startDestination = BusDetails("")) {
@@ -101,6 +83,7 @@ fun AppNavHost(startLoggedIn: Boolean) {
                         tripId = entry.toRoute<BusDetails>().tripId,
                         viewModel = bookingViewModel(navController, entry),
                         onContinue = { navController.navigate(Passenger) },
+                        onBack = { navController.popBackStack() },
                     )
                 }
                 composable<Passenger> { entry ->
@@ -108,11 +91,13 @@ fun AppNavHost(startLoggedIn: Boolean) {
                         viewModel = bookingViewModel(navController, entry),
                         onContinue = { navController.navigate(Payment) },
                         onMissingSeats = { navController.popBackStack<BusDetails>(inclusive = false) },
+                        onBack = { navController.popBackStack() },
                     )
                 }
                 composable<Payment> { entry ->
                     PaymentScreen(
                         viewModel = bookingViewModel(navController, entry),
+                        onBack = { navController.popBackStack() },
                         // Clears Results and the whole booking graph, so Back from Confirmation lands on Home.
                         onConfirmed = { navController.navigate(Confirmation(it)) { popUpTo<Home>() } },
                         onSeatsUnavailable = { navController.popBackStack<BusDetails>(inclusive = false) },
@@ -120,16 +105,19 @@ fun AppNavHost(startLoggedIn: Boolean) {
                     )
                 }
             }
-            composable<Confirmation> {
-                ConfirmationScreen(onDone = { navController.popBackStack<Home>(inclusive = false) })
-            }
+            composable<Confirmation> { TicketScreen(onHome = { navController.popBackStack<Home>(inclusive = false) }) }
             composable<MyBookings> { MyBookingsScreen(onOpenTicket = { navController.navigate(Ticket(it)) }) }
-            composable<Ticket> { TicketScreen() }
+            composable<Ticket> {
+                TicketScreen(onHome = { navController.popBackStack() }, fromBookings = true)
+            }
             composable<Profile> {
                 ProfileScreen(onLogout = {
                     navController.navigate(Login) { popUpTo(navController.graph.id) { inclusive = true } }
                 })
             }
+        }
+        if (selectedTab != null) {
+            NextTripBottomBar(selectedTab, ::goToTab, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
