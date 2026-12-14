@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +25,8 @@ fun ProfileScreen(onLogout: () -> Unit, viewModel: ProfileViewModel = hiltViewMo
     var message by remember { mutableStateOf<String?>(null) }
     val error = viewModel.validationError(s)
 
-    LaunchedEffect(s.message) { s.message?.let { message = it } }
+    // A save result shows once; leaving the tab clears it so it never reappears on a later visit.
+    DisposableEffect(Unit) { onDispose { viewModel.messageShown() } }
 
     Box(Modifier.fillMaxSize().background(NextTripTheme.colors.bg)) {
         if (s.loading) {
@@ -45,7 +47,7 @@ fun ProfileScreen(onLogout: () -> Unit, viewModel: ProfileViewModel = hiltViewMo
         }
     }
 
-    message?.let { NtMessageCard("Heads up", it, { message = null }) }
+    (s.message ?: message)?.let { NtMessageCard("Heads up", it, { message = null; viewModel.messageShown() }) }
     // Fields stay empty after a failed load and Save is blocked by validation, so dismissing is safe.
     if (s.loadFailed) NtMessageCard("Heads up", "Could not load your profile.", viewModel::load, "Retry")
 }

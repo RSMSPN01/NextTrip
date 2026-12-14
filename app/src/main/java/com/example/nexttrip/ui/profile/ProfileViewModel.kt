@@ -71,6 +71,8 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    fun messageShown() = _state.update { it.copy(message = null) }
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
     }
