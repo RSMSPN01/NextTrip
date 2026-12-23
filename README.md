@@ -4,11 +4,17 @@ An Android bus ticket booking app. Search intercity buses, pick seats on a live 
 
 ## Screenshots
 
-_Placeholder: add screenshots here once the UI pass is done (Login, Home, Results, Seat selection, Payment, Ticket, Profile, in light and dark)._
+<p align="center">
+  <img src="app/demoImages/Screenshot_2026-12-23-17-12-13-296_com.rsmspn.nexttrip.jpg" width="230" alt="NextTrip Screenshot 1" />
+  <img src="app/demoImages/Screenshot_2026-12-23-17-12-17-910_com.rsmspn.nexttrip.jpg" width="230" alt="NextTrip Screenshot 2" />
+  <img src="app/demoImages/Screenshot_2026-12-23-17-12-38-777_com.rsmspn.nexttrip.jpg" width="230" alt="NextTrip Screenshot 3" />
+</p>
 
-| Home | Seat selection | Ticket |
-|------|----------------|--------|
-| _todo_ | _todo_ | _todo_ |
+<p align="center">
+  <img src="app/demoImages/Screenshot_2026-12-23-17-12-41-154_com.rsmspn.nexttrip.jpg" width="230" alt="NextTrip Screenshot 4" />
+  <img src="app/demoImages/Screenshot_2026-12-23-17-12-42-975_com.rsmspn.nexttrip.jpg" width="230" alt="NextTrip Screenshot 5" />
+  <img src="app/demoImages/Screenshot_2026-12-23-17-12-46-030_com.rsmspn.nexttrip.jpg" width="230" alt="Digital Ticket" />
+</p>
 
 ## Features
 
